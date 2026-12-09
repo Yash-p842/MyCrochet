@@ -3,23 +3,48 @@ import { Navigate, useLocation } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
-type AuthState = { user: User | null; loading: boolean };
+type AuthState = { user: User | null; loading: boolean; isAdmin: boolean };
 
-const Ctx = createContext<AuthState>({ user: null, loading: true });
+const Ctx = createContext<AuthState>({ user: null, loading: true, isAdmin: false });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ user: null, loading: true });
+  const [auth, setAuth] = useState<{ user: User | null; loading: boolean }>({ user: null, loading: true });
+  const [adminId, setAdminId] = useState<string | null>(null);
+  const [checkedId, setCheckedId] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setState({ user: data.session?.user ?? null, loading: false }));
+    supabase.auth.getSession().then(({ data }) => setAuth({ user: data.session?.user ?? null, loading: false }));
     // Only set state in this callback; calling supabase here can deadlock the auth lock.
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState({ user: session?.user ?? null, loading: false });
+      setAuth({ user: session?.user ?? null, loading: false });
     });
     return () => data.subscription.unsubscribe();
   }, []);
 
-  return <Ctx.Provider value={state}>{children}</Ctx.Provider>;
+  const userId = auth.user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    supabase
+      .from("admins")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setAdminId(data ? userId : null);
+        setCheckedId(userId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Stay "loading" until the admin check for the current user has finished.
+  const loading = auth.loading || (userId !== null && checkedId !== userId);
+  const isAdmin = userId !== null && adminId === userId;
+
+  return <Ctx.Provider value={{ user: auth.user, loading, isAdmin }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 
 type Mode = "login" | "signup" | "forgot";
 
 export default function Login() {
-  const { user, loading } = useAuth();
-  const nav = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? "/account";
+  const { user, loading, isAdmin } = useAuth();
+  const fromState = (useLocation().state as { from?: string } | null)?.from;
+  const from = fromState ?? (isAdmin ? "/admin" : "/account");
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,12 +27,11 @@ export default function Login() {
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message === "Email not confirmed" ? "Please confirm your email first — check your inbox." : "Wrong email or password.");
-      else nav(from, { replace: true });
+      // Navigation happens above once the auth + admin check finish.
     } else if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
       if (error) setError(error.message);
       else if (!data.session) setInfo("Account created. Check your email for a confirmation link, then log in.");
-      else nav(from, { replace: true });
     } else {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/account` });
       if (error) setError(error.message);

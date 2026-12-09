@@ -23,7 +23,7 @@ import CustomRequest from "./pages/CustomRequest";
 
 function Header() {
   const { lines } = useCart();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -50,6 +50,7 @@ function Header() {
         <NavLink to="/contact">Contact</NavLink>
         {user ? (
           <>
+            {isAdmin && <NavLink to="/admin">Admin</NavLink>}
             <NavLink to="/orders">My orders</NavLink>
             <NavLink to="/account">Account</NavLink>
           </>
